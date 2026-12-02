@@ -17,9 +17,9 @@ Aufruf
   python3 bionisches_auge.py            Tracking starten, Messdaten landen in messung.csv
   Beenden mit q im Bildfenster oder Strg+C.
 
-Stand 26.11.2026: Kamera und Farberkennung laufen auf dem Jetson. Servoansteuerung und
-geschlossener Regelkreis sind noch nicht auf der Hardware getestet. Vorzeichen und Pulsbereich beim
-ersten Start prüfen.
+Stand 02.12.2026: Kamera, Farberkennung und Servoansteuerung laufen auf dem Jetson.
+Der geschlossene Regelkreis ist noch nicht auf der Hardware getestet. Vorzeichen (RICHTUNG_*)
+beim ersten Tracking-Start prüfen.
 """
 
 import argparse
@@ -36,9 +36,10 @@ I2C_BUS = 7            # Pins 3/5 am Orin Nano Dev Kit. Prüfen: sudo i2cdetect 
 PCA_ADDR = 0x40        # Standardadresse des PCA9685
 KANAL_PAN, KANAL_TILT = 0, 1
 
-PULS_MIN_US, PULS_MAX_US = 500, 2400   # typischer SG90-Bereich für 0..180°. Brummt der Servo
-                                       # am Ende, Bereich verkleinern.
-WINKEL_MIN, WINKEL_MAX = 20.0, 160.0   # mechanische Grenzen deines Halters
+PULS_MIN_US, PULS_MAX_US = 500, 2500   # 0..180°, wie bei der Kalibrierung mit pan_tilt_test.py
+# Software-Grenzen, gemessen am 02.12.2026 (mechanisch frei: Pan 0-180°, Tilt 40-130°)
+GRENZEN_PAN = (10.0, 170.0)            # 10° Abstand schützt Endanschläge und Kabel
+GRENZEN_TILT = (45.0, 125.0)           # 5° Abstand zum mechanischen Anschlag
 RICHTUNG_PAN, RICHTUNG_TILT = -1, 1    # Vorzeichen je nach Einbau. Läuft das Auge vom Ball weg: umdrehen.
 
 KAMERA = 0                 # /dev/video0
@@ -88,13 +89,14 @@ class PCA9685:
 
 
 class Servo:
-    def __init__(self, pca, kanal, start_grad=90.0):
+    def __init__(self, pca, kanal, grenzen, start_grad=90.0):
         self.pca, self.kanal = pca, kanal
+        self.w_min, self.w_max = grenzen
         self.winkel = start_grad
         self.setze(start_grad)
 
     def setze(self, winkel_grad):
-        self.winkel = min(max(winkel_grad, WINKEL_MIN), WINKEL_MAX)
+        self.winkel = min(max(winkel_grad, self.w_min), self.w_max)
         us = PULS_MIN_US + (PULS_MAX_US - PULS_MIN_US) * self.winkel / 180.0
         self.pca.puls_us(self.kanal, us)
 
@@ -133,7 +135,7 @@ def oeffne_kamera():
 # ---------------- Modi ----------------
 def servo_test():
     pca = PCA9685(I2C_BUS, PCA_ADDR)
-    pan, tilt = Servo(pca, KANAL_PAN), Servo(pca, KANAL_TILT)
+    pan, tilt = Servo(pca, KANAL_PAN, GRENZEN_PAN), Servo(pca, KANAL_TILT, GRENZEN_TILT)
     try:
         for w in (90, 60, 120, 90):
             print(f"Pan {w}°")
@@ -177,7 +179,7 @@ def hsv_einstellen():
 
 def tracking(log_datei, anzeige=True):
     pca = PCA9685(I2C_BUS, PCA_ADDR)
-    pan, tilt = Servo(pca, KANAL_PAN), Servo(pca, KANAL_TILT)
+    pan, tilt = Servo(pca, KANAL_PAN, GRENZEN_PAN), Servo(pca, KANAL_TILT, GRENZEN_TILT)
     cap = oeffne_kamera()
     breite = cap.get(cv2.CAP_PROP_FRAME_WIDTH) or BREITE
     # Brennweite in Pixeln aus dem Bildwinkel: f_x = (B/2) / tan(HFOV/2)
