@@ -7,7 +7,7 @@ Preise sind Richtwerte vom November 2026 und können sich ändern. Der Jetson wa
 | NVIDIA Jetson Orin Nano Developer Kit | 1 | vorhanden | Bildverarbeitung und Regelung |
 | NVMe-SSD M.2 2280, 256 GB | 1 | vorhanden | Systemlaufwerk |
 | Logitech C270 (USB, 720p) | 1 | 13,90 € | Kamera |
-| PCA9685, 16 Kanäle, 12 Bit (2er-Pack) | 2 | 9,99 € | Servopulse über I²C, ein Modul als Ersatz |
+| PCA9685, 16 Kanäle, 12 Bit (2er-Pack) | 2 | 9,99 € | Servopulse über I²C. Das erste Board war defekt, das zweite läuft. |
 | SG90 mit Metallgetriebe, 180° (3er-Pack) | 3 | 7,49 € | Pan- und Tilt-Achse, ein Servo als Ersatz |
 | Steckernetzteil 5 V, 2 A, Hohlstecker 5,5 × 2,1 mm | 1 | 6,99 € | Servostrom |
 | DC-Buchse 5,5 × 2,1 mm auf Schraubklemme | 1 | vorhanden | Netzteil an PCA9685 |
