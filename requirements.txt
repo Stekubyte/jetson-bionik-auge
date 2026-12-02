@@ -2,4 +2,5 @@
 # sonst droht ein Konflikt mit der NVIDIA-Version.
 numpy
 smbus2
+adafruit-circuitpython-servokit   # für pan_tilt_test.py und servo_einzeln.py
 matplotlib   # nur für src/plot_messung.py, läuft auch auf dem PC
