@@ -2,6 +2,10 @@
 
 Dieses Protokoll beschreibt, wie die Servoansteuerung in Betrieb genommen wurde: I²C-Bus finden, ein defektes Board eingrenzen und den Bewegungsbereich kalibrieren.
 
+![Pan-Tilt-Einheit vor der Kameramontage](../media/pantilt_ohne_kamera.webp)
+
+*Pan-Tilt-Einheit nach der Kalibrierung, noch ohne Kamera. Unten der Fuß mit Kreuzhorn, darüber der Pan-Servo in der Tapa, rechts die Kameraplatte mit Tilt-Servo und Gelenkgabel für die C270.*
+
 ## 1. I²C-Bus finden
 
 Auf Bus 1 zeigte `i2cdetect` nur `UU` bei 0x25 und 0x40. `UU` heißt, dass ein Treiber des Jetson die Adresse belegt. Das waren also Bauteile auf der Jetson-Platine, nicht der PCA9685.
