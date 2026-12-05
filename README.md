@@ -18,8 +18,9 @@ Eine Pan-Tilt-Kamera folgt einem farbigen Ball. Sie bewegt sich dabei nach dem V
 | Pan-Tilt-Halter V2 und Servohörner in Fusion angepasst, Druckdateien | erledigt |
 | Pan-Tilt-Einheit gedruckt und montiert | erledigt |
 | Servoansteuerung über PCA9685 (I²C), Fehlersuche und Kalibrierung | erledigt (02.12.2026) |
-| Kamera auf den Halter montieren | als Nächstes |
-| Regelkreis schließen: Kamera folgt dem Ball | in Arbeit |
+| Kamera auf den Halter montiert, Bildrate auf 30 fps gebracht | erledigt (03.12.2026) |
+| Regelkreis geschlossen: Kamera folgt dem Ball, Verstärkung gegen Zucken abgestimmt | erste Tests (03.12.2026) |
+| Tilt-Servo blockiert zeitweise | in Arbeit |
 | Messungen: Latenz, Sakkaden, Folgefehler | geplant |
 | Version 2: Objekterkennung mit YOLO/TensorRT statt Farbball | geplant |
 
@@ -47,7 +48,15 @@ Dabei ist $u_k$ der Sollwinkel des Servos, $e_k$ der Blickfehler in Grad und $g$
 
 $$z^{d+1} - z^{d} + g = 0$$
 
-Bei $d = 2$ ist der Kreis für $g < 0{,}618$ stabil. Im Skript ist $g = 0{,}4$ eingestellt.
+Daraus folgen die Stabilitätsgrenzen:
+
+| Totzeit $d$ (Bilder à 33 ms) | stabil für $g <$ |
+|---|---|
+| 2 | 0,618 |
+| 3 | 0,445 |
+| 4 | 0,347 |
+
+Bei den ersten Tests zuckte das Auge, weil der Bildwinkel zu groß angenommen war und die Totzeit länger ist als gedacht. Im Skript ist deshalb jetzt $g = 0{,}25$ eingestellt. Damit bleibt der Kreis auch bei 4 Bildern Totzeit stabil. Details: [docs/tracking.md](docs/tracking.md)
 
 Den Pixelfehler rechnet das Skript über das Lochkameramodell in einen Winkel um:
 
@@ -77,6 +86,18 @@ Die Servoansteuerung lief nicht auf Anhieb. Das erste PCA9685-Board brach beim e
 
 Ausführliches Protokoll: [docs/inbetriebnahme.md](docs/inbetriebnahme.md)
 
+## Erste Tracking-Tests
+
+Beim ersten geschlossenen Regelkreis traten drei Probleme auf, die jetzt gelöst sind:
+
+| Problem | Ursache | Lösung |
+|---|---|---|
+| nur 19 statt 30 fps | ein einziger Treiberpuffer verwirft Bilder | 2 Puffer, Bildrate fest auf 30 fps |
+| Tilt lief vom Ball weg | Vorzeichen der Tilt-Achse falsch herum | `RICHTUNG_TILT = -1` |
+| Auge zuckte | Bildwinkel 60° statt ca. 45° angenommen, wirksame Verstärkung über der Stabilitätsgrenze | `HFOV_GRAD = 45`, `G_FOLGE = 0,25` |
+
+Offen ist noch, warum der Tilt-Servo zeitweise blockiert. Protokoll mit Messwerten und Rechnung: [docs/tracking.md](docs/tracking.md)
+
 ## Schnellstart (auf dem Jetson)
 
 OpenCV ist unter JetPack 6 vorinstalliert. Die übrigen Pakete:
@@ -89,6 +110,7 @@ python3 i2c_diagnose.py               # nur bei I²C-Fehlern: Register einzeln p
 python3 servo_einzeln.py 1            # eine Achse von Hand stellen (0 = Pan, 1 = Tilt)
 python3 pan_tilt_test.py              # beide Achsen über den ganzen Bereich fahren
 python3 kamera_test.py                # Kamera prüfen (Auflösung, Format, fps)
+python3 kamera_tempo.py               # nur bei zu wenig fps: Puffer und Fenster vergleichen
 python3 bionisches_auge.py --hsv      # Farbschwelle für den Ball einstellen
 python3 bionisches_auge.py            # Tracking starten, schreibt messung.csv
 python3 plot_messung.py               # Messung auswerten, speichert messung.png
@@ -98,9 +120,9 @@ python3 plot_messung.py               # Messung auswerten, speichert messung.png
 
 | Ordner | Inhalt |
 |---|---|
-| `src/` | Python-Skripte: Hauptprogramm, Servo- und I²C-Tests, Kameratest, HSV-Übung am Foto, Auswertung |
+| `src/` | Python-Skripte: Hauptprogramm, Servo- und I²C-Tests, Kamera- und Tempotest, HSV-Übung am Foto, Auswertung |
 | `cad/pan-tilt-c270-v2/` | Fusion-Archiv, STL, 3MF-Druckplatten, Montageanleitung, Erzeugungsskripte |
-| `docs/` | Stückliste, Verkabelung, Inbetriebnahme, Projektablauf, Jetson-Datenblatt |
+| `docs/` | Stückliste, Verkabelung, Inbetriebnahme, Tracking-Tests, Projektablauf, Jetson-Datenblatt |
 | `media/` | Bilder für diese Seite |
 
 ## Quellen und Lizenzen
