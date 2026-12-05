@@ -17,9 +17,9 @@ Aufruf
   python3 bionisches_auge.py            Tracking starten, Messdaten landen in messung.csv
   Beenden mit q im Bildfenster oder Strg+C.
 
-Stand 02.12.2026: Kamera, Farberkennung und Servoansteuerung laufen auf dem Jetson.
-Der geschlossene Regelkreis ist noch nicht auf der Hardware getestet. Vorzeichen (RICHTUNG_*)
-beim ersten Tracking-Start prüfen.
+Stand 03.12.2026: Regelkreis auf der Hardware geschlossen. Pan folgt dem Ball, Tilt nach
+Vorzeichenwechsel ebenfalls. Gegen Zucken HFOV auf 45° und G_FOLGE auf 0,25 gesenkt.
+Offen: Tilt-Servo blockiert zeitweise (siehe docs/tracking.md).
 """
 
 import argparse
@@ -40,17 +40,17 @@ PULS_MIN_US, PULS_MAX_US = 500, 2500   # 0..180°, wie bei der Kalibrierung mit 
 # Software-Grenzen, gemessen am 02.12.2026 (mechanisch frei: Pan 0-180°, Tilt 40-130°)
 GRENZEN_PAN = (10.0, 170.0)            # 10° Abstand schützt Endanschläge und Kabel
 GRENZEN_TILT = (45.0, 125.0)           # 5° Abstand zum mechanischen Anschlag
-RICHTUNG_PAN, RICHTUNG_TILT = -1, 1    # Vorzeichen je nach Einbau. Läuft das Auge vom Ball weg: umdrehen.
+RICHTUNG_PAN, RICHTUNG_TILT = -1, -1   # Vorzeichen je nach Einbau, am 03.12.2026 geprüft (Tilt lief mit +1 vom Ball weg)
 
 KAMERA = 0                 # /dev/video0
 BREITE, HOEHE = 640, 480
-HFOV_GRAD = 60.0           # Annahme für eine typische Webcam. Besser: f_x per Kalibrierung bestimmen.
+HFOV_GRAD = 45.0           # C270: ca. 55° diagonal laut Logitech -> ca. 45° horizontal bei 4:3 (Annahme, noch messen)
 
 HSV_UNTEN = (22, 105, 124)  # gemessen am 21.11.2026 mit --hsv (gelber Ball)
 HSV_OBEN = (48, 255, 255)
 MIN_FLAECHE_PX = 300       # kleinere Flecken gelten als Rauschen
 
-G_FOLGE = 0.4              # I-Gain Folgebewegung. Theorie: stabil für g < 0,618 bei 2 Takten Totzeit
+G_FOLGE = 0.25             # I-Gain Folgebewegung. Stabil für g < 0,618 / 0,445 / 0,347 bei 2 / 3 / 4 Bildern Totzeit
 TOTZONE_GRAD = 1.0         # Fixation: darunter keine Korrektur (PWM-Auflösung ca. 0,5°)
 SAKKADE_AB_GRAD = 8.0      # ab diesem Fehler springt das Auge
 SUPPRESSION_S = 0.25       # so lange nach einer Sakkade keine Bilder auswerten
@@ -126,7 +126,8 @@ def oeffne_kamera():
     cap = cv2.VideoCapture(KAMERA, cv2.CAP_V4L2)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, BREITE)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, HOEHE)
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)   # alte Bilder im Puffer erhöhen die Totzeit
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 2)   # 2 Puffer = 30 fps, mit 1 Puffer gemessen nur 19 fps
+    cap.set(cv2.CAP_PROP_FPS, 30)
     if not cap.isOpened():
         raise RuntimeError("Kamera nicht gefunden. Prüfen mit: v4l2-ctl --list-devices")
     return cap

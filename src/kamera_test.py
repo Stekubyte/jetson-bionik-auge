@@ -24,7 +24,8 @@ if not cap.isOpened():
 
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, BREITE)
 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, HOEHE)
-cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)   # nur das neueste Bild halten (weniger Totzeit)
+cap.set(cv2.CAP_PROP_BUFFERSIZE, 2)   # 2 Puffer = 30 fps, mit 1 Puffer gemessen nur 19 fps
+cap.set(cv2.CAP_PROP_FPS, 30)
 
 # Was die Kamera wirklich liefert (kann von der Anfrage abweichen)
 b = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
