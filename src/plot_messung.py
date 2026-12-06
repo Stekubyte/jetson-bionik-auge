@@ -21,7 +21,7 @@ matplotlib.use("Agg")  # ohne Bildschirm lauffähig, Bild wird als PNG gespeiche
 import matplotlib.pyplot as plt
 
 # Farben je Betriebsart (Zustandsautomat im Hauptskript)
-FARBEN = {"fixation": "#2e7d32", "folge": "#1565c0", "sakkade": "#c62828"}
+FARBEN = {"fixation": "#2e7d32", "folge": "#1565c0", "sakkade": "#c62828", "anschlag": "#ef6c00"}
 
 
 def lese_messung(pfad):
@@ -31,8 +31,8 @@ def lese_messung(pfad):
         for zeile in csv.DictReader(f):
             daten["t"].append(float(zeile["t_s"]))
             daten["modus"].append(zeile["modus"])
-            daten["ex"].append(float(zeile["fehler_x_grad"]))
-            daten["ey"].append(float(zeile["fehler_y_grad"]))
+            daten["ex"].append(float(zeile["fehler_x_grad"] or "nan"))   # "nan" bei "verloren"
+            daten["ey"].append(float(zeile["fehler_y_grad"] or "nan"))
             daten["pan"].append(float(zeile["pan_grad"]))
             daten["tilt"].append(float(zeile["tilt_grad"]))
     if not daten["t"]:
@@ -41,20 +41,28 @@ def lese_messung(pfad):
 
 
 def kennwerte(d):
-    """RMS-Blickfehler je Betriebsart, Anzahl Sakkaden und mittlere Bildrate."""
+    """RMS-Blickfehler je Betriebsart, Anzahl Sakkaden, Zeitanteile und mittlere Bildrate.
+
+    Ab 06.12.2026 schreibt bionisches_auge.py jedes Bild (auch "verloren" und "suppression").
+    Ältere Dateien enthalten nur ausgewertete Bilder: Bildrate und Anteile sind dort zu niedrig.
+    """
     gesamt = [math.hypot(x, y) for x, y in zip(d["ex"], d["ey"])]
-    print(f"Messdauer:        {d['t'][-1] - d['t'][0]:.1f} s, {len(d['t'])} Bilder")
-    if len(d["t"]) > 1:
-        dt = (d["t"][-1] - d["t"][0]) / (len(d["t"]) - 1)
+    n = len(d["t"])
+    print(f"Messdauer:        {d['t'][-1] - d['t'][0]:.1f} s, {n} Bilder")
+    if n > 1:
+        dt = (d["t"][-1] - d["t"][0]) / (n - 1)
         print(f"Mittlere Bildrate: {1 / dt:.1f} fps (Abtastzeit {dt * 1000:.0f} ms)")
     for modus in sorted(set(d["modus"])):
-        werte = [e for e, m in zip(gesamt, d["modus"]) if m == modus]
-        rms = math.sqrt(sum(e * e for e in werte) / len(werte))
-        print(f"RMS-Fehler {modus:<9} {rms:5.2f}°  ({len(werte)} Bilder)")
-    # Eine Sakkade = Wechsel in den Modus "sakkade"
-    starts = sum(1 for a, b in zip(d["modus"], d["modus"][1:]) if b == "sakkade" and a != "sakkade")
-    starts += d["modus"][0] == "sakkade"
-    print(f"Sakkaden:          {starts}")
+        alle = [e for e, m in zip(gesamt, d["modus"]) if m == modus]
+        werte = [e for e in alle if math.isfinite(e)]       # "verloren" hat keinen Fehler
+        anteil = 100 * len(alle) / n
+        if werte:
+            rms = math.sqrt(sum(e * e for e in werte) / len(werte))
+            print(f"RMS-Fehler {modus:<11} {rms:5.2f}°  ({len(alle)} Bilder, {anteil:4.1f} %)")
+        else:
+            print(f"{modus:<22}        ({len(alle)} Bilder, {anteil:4.1f} %)")
+    # Jede Zeile "sakkade" ist ein Sprung (danach folgen "suppression"-Zeilen)
+    print(f"Sakkaden:          {d['modus'].count('sakkade')}")
 
 
 def zeichne(d, ziel_png):

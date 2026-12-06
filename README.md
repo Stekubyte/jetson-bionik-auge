@@ -19,9 +19,10 @@ Eine Pan-Tilt-Kamera folgt einem farbigen Ball. Sie bewegt sich dabei nach dem V
 | Pan-Tilt-Einheit gedruckt und montiert | erledigt |
 | Servoansteuerung über PCA9685 (I²C), Fehlersuche und Kalibrierung | erledigt (02.12.2026) |
 | Kamera auf den Halter montiert, Bildrate auf 30 fps gebracht | erledigt (03.12.2026) |
-| Regelkreis geschlossen: Kamera folgt dem Ball, Verstärkung gegen Zucken abgestimmt | erste Tests (03.12.2026) |
-| Tilt-Servo blockiert zeitweise | in Arbeit |
-| Messungen: Latenz, Sakkaden, Folgefehler | geplant |
+| Regelkreis geschlossen: Kamera folgt dem Ball, Verstärkung gegen Zucken abgestimmt | erledigt (03.12.2026) |
+| Prädiktiver Regler (Totzeit herausgerechnet, Geschwindigkeit geschätzt), 9 Messungen | erledigt (06.12.2026) |
+| Tilt-Servo blockiert zeitweise | Ursache vermutlich behoben, wird beobachtet |
+| Bildwinkel und Totzeit genau messen, Vergleich mit gleicher Bewegung (Pendel) | geplant |
 | Version 2: Objekterkennung mit YOLO/TensorRT statt Farbball | geplant |
 
 ## Bionischer Ansatz
@@ -32,9 +33,10 @@ Das Projekt folgt dem Vorgehen der Bionik nach VDI 6220: Vorbild verstehen, Prin
 |---|---|
 | Augenmuskeln für horizontale und vertikale Blickbewegung | Pan-Servo (Kanal 0) und Tilt-Servo (Kanal 1) |
 | Fixation: kleine Abweichungen werden toleriert | Totzone von 1° ohne Korrektur |
-| Folgebewegung (smooth pursuit) | I-Regler auf den Blickfehler |
-| Sakkade: schneller Sprung zum neuen Ziel | Sprung direkt auf den Zielwinkel ab 8° Fehler |
+| Folgebewegung (smooth pursuit) mit Vorhersage der Zielgeschwindigkeit | Alpha-Beta-Filter schätzt die Ballgeschwindigkeit, der Regler steuert sie vor |
+| Sakkade: schneller Sprung zum neuen Ziel | Sprung ab 8° Fehler, dorthin, wo der Ball nach dem Sprung sein wird |
 | Sakkadische Suppression: Wahrnehmung während der Sakkade gedämpft | Kamerabilder werden kurz ignoriert, bis der Servo angekommen ist |
+| Mikrosakkaden korrigieren Abdriften während der Fixation | kleiner Sprung, wenn ein Restfehler über 1° länger als 0,3 s bleibt |
 
 Bionisch ist hier also nicht das Aussehen, sondern die Blicksteuerung. Als nächster Schritt sollen Latenz und Folgeverhalten gemessen und mit Werten vom Menschen aus der Literatur verglichen werden.
 
@@ -64,6 +66,30 @@ $$\theta = \arctan\left(\frac{x - c_x}{f_x}\right)$$
 
 Dabei ist $x$ die Ballposition in Pixeln, $c_x$ die Bildmitte und $f_x$ die Brennweite in Pixeln.
 
+### Prädiktiver Regler
+
+Der I-Regler läuft wegen der Totzeit von etwa 100 bis 120 ms immer hinter einem bewegten Ball her, und seine Sakkaden landen hinter dem Ball. Der prädiktive Regler rechnet die Totzeit nach dem Prinzip des Smith-Prädiktors heraus. Das Skript merkt sich, welchen Servowinkel es wann befohlen hat, und bestimmt so den Zielwinkel zu dem Zeitpunkt, den das Bild zeigt:
+
+$$\theta_\mathrm{mess} = u(t - L) + R \cdot e$$
+
+Ein Alpha-Beta-Filter je Achse schätzt daraus Zielwinkel $\hat\theta$ und Zielgeschwindigkeit $\hat v$. Die Folgebewegung regelt dann auf den vorhergesagten Fehler $e_p = \hat\theta + \hat v L - u$ und steuert die Geschwindigkeit vor:
+
+$$u_k = u_{k-1} + G_\mathrm{präd} \cdot e_p + K \, \hat v \, \Delta t$$
+
+Bis dieser Regler stabil lief, brauchte es fünf Stufen. Unter anderem fuhr Tilt nach einer Lücke vom Ball weg (falsches $\Delta t$ im Filter), und Pan pendelte mit 3,5 Hz (Filter zu scharf). Die Fehlersuche mit Messungen und Simulation steht in [docs/tracking.md](docs/tracking.md).
+
+![Messung 9: Blickfehler und Servowinkel mit dem prädiktiven Regler](media/messung_9.webp)
+
+**Ergebnis (Messung 9 gegen alten Regler):** Gleich ruhig, wenn der Ball stillsteht, und etwa 28 % kleinerer Fehler bei schneller Bewegung.
+
+| Ballgeschwindigkeit | mittlerer Pan-Fehler alt | prädiktiv |
+|---|---|---|
+| 0–5 °/s | 0,86° | 0,87° |
+| 15–30 °/s | 3,15° | 2,28° |
+| 30–60 °/s | 4,58° | 3,31° |
+
+Der Ball wurde in jedem Lauf von Hand bewegt, der Vergleich ist deshalb grob. Der alte Regler läuft weiter mit `--alt`.
+
 ## Hardware
 
 - NVIDIA Jetson Orin Nano Developer Kit mit 256-GB-NVMe-SSD
@@ -82,7 +108,7 @@ Die Servoansteuerung lief nicht auf Anhieb. Das erste PCA9685-Board brach beim e
 | Achse | mechanisch frei | Software-Grenzen |
 |---|---|---|
 | Pan | 0° bis 180° | 10° bis 170° |
-| Tilt | 40° bis 130° | 45° bis 125° |
+| Tilt | 80° bis 135° (mit Kamera) | 85° bis 130°, Mitte 110° |
 
 Ausführliches Protokoll: [docs/inbetriebnahme.md](docs/inbetriebnahme.md)
 
@@ -96,7 +122,7 @@ Beim ersten geschlossenen Regelkreis traten drei Probleme auf, die jetzt gelöst
 | Tilt lief vom Ball weg | Vorzeichen der Tilt-Achse falsch herum | `RICHTUNG_TILT = -1` |
 | Auge zuckte | Bildwinkel 60° statt ca. 45° angenommen, wirksame Verstärkung über der Stabilitätsgrenze | `HFOV_GRAD = 45`, `G_FOLGE = 0,25` |
 
-Offen ist noch, warum der Tilt-Servo zeitweise blockiert. Protokoll mit Messwerten und Rechnung: [docs/tracking.md](docs/tracking.md)
+Danach folgte der prädiktive Regler (siehe [Regelung](#prädiktiver-regler)). Protokoll mit Messwerten und Rechnung: [docs/tracking.md](docs/tracking.md)
 
 ## Schnellstart (auf dem Jetson)
 
@@ -112,7 +138,8 @@ python3 pan_tilt_test.py              # beide Achsen über den ganzen Bereich fa
 python3 kamera_test.py                # Kamera prüfen (Auflösung, Format, fps)
 python3 kamera_tempo.py               # nur bei zu wenig fps: Puffer und Fenster vergleichen
 python3 bionisches_auge.py --hsv      # Farbschwelle für den Ball einstellen
-python3 bionisches_auge.py            # Tracking starten, schreibt messung.csv
+python3 bionisches_auge.py            # Tracking mit prädiktivem Regler, schreibt messung.csv
+python3 bionisches_auge.py --alt      # Tracking mit dem alten I-Regler (Vergleich)
 python3 plot_messung.py               # Messung auswerten, speichert messung.png
 ```
 
@@ -123,7 +150,8 @@ python3 plot_messung.py               # Messung auswerten, speichert messung.png
 | `src/` | Python-Skripte: Hauptprogramm, Servo- und I²C-Tests, Kamera- und Tempotest, HSV-Übung am Foto, Auswertung |
 | `cad/pan-tilt-c270-v2/` | Fusion-Archiv, STL, 3MF-Druckplatten, Montageanleitung, Erzeugungsskripte |
 | `docs/` | Stückliste, Verkabelung, Inbetriebnahme, Tracking-Tests, Projektablauf, Jetson-Datenblatt |
-| `media/` | Bilder für diese Seite |
+| `media/` | Bilder und Messplots |
+| `data/messungen/` | Rohdaten der Tracking-Messungen (CSV) |
 
 ## Quellen und Lizenzen
 

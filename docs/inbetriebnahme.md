@@ -59,6 +59,8 @@ Jede Achse wurde mit [`src/servo_einzeln.py`](../src/servo_einzeln.py) in 5°-Sc
 | Pan | 0 | 0° bis 180° | 10° bis 170° | 90°, Kopf schaut nach vorne |
 | Tilt | 1 | 40° bis 130° | 45° bis 125° | 90°, Kameraplatte senkrecht |
 
+> **Update 06.12.2026:** Mit montierter Kamera schaut das Auge erst bei Tilt 110° geradeaus. Tilt ist jetzt frei von 80° bis 135° (unten begrenzt die Box), die Software-Grenzen sind 85° bis 130°, die Mitte 110°. Details: [tracking.md](tracking.md#4-ausgangslage-tilt-am-anschlag-sakkaden-ketten)
+
 Pulsbereich: 500 bis 2500 µs für 0 bis 180°. Die Grenzen sind in [`src/pan_tilt_test.py`](../src/pan_tilt_test.py) und [`src/bionisches_auge.py`](../src/bionisches_auge.py) eingetragen.
 
 **Zwischenfall beim ersten Volltest:** Die Tilt-Platte stieß an, der Servo blockierte und lief erst nach einer Pause wieder. Dabei ist das Horn auf der Welle verrutscht. Die Platte stand danach erst bei 45° senkrecht statt bei 90°. Ein Zahn am Horn entspricht etwa 17°, so viel lässt sich in der Software nicht sinnvoll ausgleichen. Deshalb wurde das Horn bei 90° neu aufgesetzt und fest verschraubt. Danach war der Bereich symmetrisch um 90°.

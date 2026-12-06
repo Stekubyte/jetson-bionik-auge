@@ -5,7 +5,7 @@ Einen Servo von Hand auf Winkel stellen, um Mitte und Anschläge zu finden.
 Aufruf:   python3 servo_einzeln.py 0      (Kanal 0 = Pan)
           python3 servo_einzeln.py 1      (Kanal 1 = Tilt)
 Bedienung: Winkel 0-180 eingeben und Enter. q beendet, der Servo wird dann stromlos.
-Vorgehen: bei 90 starten, dann in 5°-Schritten nach unten und oben, bis die Mechanik anliegt
+Vorgehen: bei der Mitte starten (Pan 90, Tilt 110), dann in 5°-Schritten nach unten und oben, bis die Mechanik anliegt
           oder der Servo brummt. Diese Werte minus Sicherheitsabstand sind die Software-Grenzen.
 Benötigt: pip3 install adafruit-circuitpython-servokit
 """
@@ -15,9 +15,10 @@ from adafruit_servokit import ServoKit
 
 kanal = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 name = {0: "Pan", 1: "Tilt"}.get(kanal, f"Kanal {kanal}")
-# Kalibrierte Software-Grenzen (02.12.2026). Werte außerhalb werden gefahren, aber mit Warnung,
-# damit sich neue Grenzen weiterhin suchen lassen.
-GRENZEN = {0: (10, 170), 1: (45, 125)}
+# Kalibrierte Software-Grenzen (Pan 02.12.2026, Tilt 06.12.2026 mit Kamera auf der Box).
+# Werte außerhalb werden gefahren, aber mit Warnung, damit sich neue Grenzen weiterhin suchen lassen.
+GRENZEN = {0: (10, 170), 1: (85, 130)}
+MITTE = {0: 90, 1: 110}   # Kamera schaut geradeaus
 
 kit = ServoKit(channels=16)
 kit.servo[kanal].set_pulse_width_range(500, 2500)   # wie in pan_tilt_test.py
@@ -37,7 +38,7 @@ try:
             continue
         lo, hi = GRENZEN.get(kanal, (0, 180))
         if not lo <= winkel <= hi:
-            print(f"Achtung: außerhalb der Grenzen {lo}-{hi}°. Bei Brummen sofort zurück auf 90.")
+            print(f"Achtung: außerhalb der Grenzen {lo}-{hi}°. Bei Brummen sofort zurück auf {MITTE.get(kanal, 90)}.")
         kit.servo[kanal].angle = winkel
 finally:
     kit.servo[kanal].angle = None   # stromlos, damit der Servo nicht gegen einen Anschlag drückt
