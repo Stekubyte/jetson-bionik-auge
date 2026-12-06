@@ -14,6 +14,7 @@ Preise sind Richtwerte vom November 2026 und können sich ändern. Der Jetson wa
 | Jumperkabel F-F | 4 | vorhanden | I²C-Verbindung zum Header |
 | M3-Schraube ca. 35 mm mit Stoppmutter | 1 | vorhanden | Gelenk der C270 in der Gabel |
 | PLA-Filament | | vorhanden | Druckteile |
+| Prusa LS 200 3D Drucker | | vorhanden 
 | **Summe Neukauf** | | **ca. 38 €** | |
 
 ## Druckteile
