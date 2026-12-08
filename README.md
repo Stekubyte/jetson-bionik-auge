@@ -4,9 +4,9 @@ Eine Pan-Tilt-Kamera folgt einem farbigen Ball. Sie bewegt sich dabei nach dem V
 
 *English: A bio-inspired pan-tilt camera eye on an NVIDIA Jetson Orin Nano. It tracks a colored ball using smooth pursuit, saccades and fixation, modeled on human eye movements.*
 
-![Druckteile des Pan-Tilt-Halters V2 und der Servohörner in Fusion](media/fusion_ansicht.png)
+![Fertiger Aufbau: Logitech C270 im 3D-gedruckten Pan-Tilt-Halter mit zwei SG90-Servos](media/aufbau.webp)
 
-> Foto und Demo-Video vom fertigen Aufbau folgen.
+> Demo-Video folgt.
 
 ## Projektstand
 
@@ -98,6 +98,8 @@ Der Ball wurde in jedem Lauf von Hand bewegt, der Vergleich ist deshalb grob. De
 - PCA9685 (16-Kanal-PWM-Treiber, I²C-Adresse 0x40)
 - Eigenes 5-V-Netzteil für die Servos
 - 3D-gedruckter Pan-Tilt-Halter V2 mit Gelenkgabel für die C270
+
+![Druckteile des Pan-Tilt-Halters V2 und der Servohörner in Fusion](media/fusion_ansicht.png)
 
 Stückliste mit Preisen: [docs/stueckliste.md](docs/stueckliste.md) · Verkabelung: [docs/verkabelung.md](docs/verkabelung.md)
 
